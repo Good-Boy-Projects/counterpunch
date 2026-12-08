@@ -1,16 +1,53 @@
 #!/usr/bin/env bash
-# build-app.sh — build a versioned Counterpunch.app for local testing.
+# build-app.sh — build Counterpunch.app for release or local testing.
 #
 # Usage:
-#   ./build-app.sh                    # uses current git describe as version
-#   ./build-app.sh phase-3-complete   # uses an explicit version/tag label
+#   ./build-app.sh          # release build: requires a clean working tree
+#                            # with HEAD exactly on a vX.Y.Z tag
+#   ./build-app.sh --dev    # dev build: skips the clean-tree/tag check,
+#                            # and labels the output clearly as a dev build
 #
 # Output lands in dist/Counterpunch.app, and a copy is archived in
 # builds/Counterpunch-<version>.app so you keep a history of testable builds
-# across phases without overwriting the previous one.
+# without overwriting the previous one.
 set -euo pipefail
 
-VERSION="${1:-$(git describe --tags --always --dirty)}"
+cd "$(dirname "$0")/.."
+
+DEV=0
+if [ "${1:-}" = "--dev" ]; then
+  DEV=1
+fi
+
+if [ "$DEV" -eq 0 ]; then
+  if [ -n "$(git status --porcelain)" ]; then
+    echo "error: working tree is dirty." >&2
+    echo "       Release builds must come from a clean checkout. Commit or" >&2
+    echo "       stash your changes, or use './build-app.sh --dev' for a" >&2
+    echo "       local test build." >&2
+    exit 1
+  fi
+
+  TAG="$(git describe --tags --exact-match 2>/dev/null)" || {
+    echo "error: HEAD is not exactly on a tag." >&2
+    echo "       Release builds must be built from a vX.Y.Z tag. Check out" >&2
+    echo "       the tag you want to release, or use './build-app.sh --dev'" >&2
+    echo "       for a local test build." >&2
+    exit 1
+  }
+  case "$TAG" in
+    v[0-9]*.[0-9]*.[0-9]*) ;;
+    *)
+      echo "error: tag '$TAG' is not a vX.Y.Z release tag." >&2
+      exit 1
+      ;;
+  esac
+  VERSION="$TAG"
+else
+  VERSION="$(git describe --tags --always --dirty)-dev"
+  echo "Dev build (not from a clean tagged commit) — labeling as: $VERSION"
+fi
+
 echo "Building Counterpunch.app — version label: $VERSION"
 
 export COUNTERPUNCH_BUILD_VERSION="$VERSION"
@@ -23,15 +60,14 @@ export COUNTERPUNCH_BUILD_VERSION="$VERSION"
 # pip (it was created by `uv venv`), so use `uv pip` instead.
 uv pip install -e . --no-deps -q
 
-BUILT_VERSION="$(python -c "import counterpunch; print(counterpunch.__version__)")"
+BUILT_VERSION="$(.venv/bin/python -c "import counterpunch; print(counterpunch.__version__)")"
 
-# git describe (dashes, "-N-gHASH", "-dirty") and setuptools_scm's
-# PEP 440 output (dots, "+gHASH", ".dirty") format the same commit
-# differently, and setuptools_scm drops the "v" prefix — so compare them
-# as parsed versions, not as strings. On anything but an exact vX.Y.Z tag,
-# VERSION is not a valid PEP 440 version at all, and this correctly fails:
-# that case is handled explicitly in the dirty/exact-tag check below.
-if ! python -c "
+if [ "$DEV" -eq 0 ]; then
+  # git describe (dashes, "-N-gHASH", "-dirty") and setuptools_scm's PEP 440
+  # output (dots, "+gHASH", ".dirty") format the same commit differently,
+  # and setuptools_scm drops the "v" prefix — so compare them as parsed
+  # versions, not as strings.
+  if ! .venv/bin/python -c "
 import sys
 from packaging.version import Version, InvalidVersion
 try:
@@ -40,17 +76,30 @@ except InvalidVersion:
     ok = False
 sys.exit(0 if ok else 1)
 " "$VERSION" "$BUILT_VERSION"; then
-  echo "error: counterpunch.__version__ ($BUILT_VERSION) does not match" >&2
-  echo "       the version being built ($VERSION)." >&2
-  echo "       Regenerating _version.py did not produce the expected" >&2
-  echo "       version — check that HEAD is on the tag you expect." >&2
-  exit 1
+    echo "error: counterpunch.__version__ ($BUILT_VERSION) does not match" >&2
+    echo "       the version being built ($VERSION)." >&2
+    echo "       Regenerating _version.py did not produce the expected" >&2
+    echo "       version — check that HEAD is on the tag you expect." >&2
+    exit 1
+  fi
 fi
 
 # Clean previous build artifacts so stale files don't leak into the new one
 rm -rf build dist
 
-pyinstaller packaging/counterpunch.spec
+.venv/bin/pyinstaller packaging/counterpunch.spec
+
+# PyInstaller normally leaves a valid ad-hoc signature in place on its own;
+# verify that, and only apply an explicit ad-hoc signature if it didn't.
+if ! codesign --verify --deep --strict --verbose=2 dist/Counterpunch.app 2>/dev/null; then
+  echo "PyInstaller's signature did not verify; applying an explicit ad-hoc signature..."
+  codesign --force --deep --sign - dist/Counterpunch.app
+fi
+
+if ! codesign --verify --deep --strict --verbose=2 dist/Counterpunch.app; then
+  echo "error: dist/Counterpunch.app does not have a valid code signature." >&2
+  exit 1
+fi
 
 mkdir -p builds
 cp -R "dist/Counterpunch.app" "builds/Counterpunch-$VERSION.app"
