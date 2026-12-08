@@ -33,8 +33,8 @@ def main():
     # initialize the app
     app = Application(sys.argv)
 
-    app.setOrganizationName("Counterpunch")
-    app.setOrganizationDomain("good-boy-projects.github.io")
+    app.setOrganizationName("Good Boy Projects")
+    app.setOrganizationDomain("goodboyprojects.net")
     app.setApplicationName("Counterpunch")
     app.setApplicationVersion(__version__)
 
