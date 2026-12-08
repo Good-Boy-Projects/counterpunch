@@ -27,6 +27,8 @@ a = Analysis(
         (os.path.join(REPO_ROOT, "LICENSE.GPLv3"), "."),
         (os.path.join(REPO_ROOT, "LICENSE.LGPLv3"), "."),
         (os.path.join(REPO_ROOT, "SOURCE.txt"), "."),
+        (os.path.join(REPO_ROOT, "COPYRIGHT"), "."),
+        (os.path.join(REPO_ROOT, "THANKS"), "."),
     ],
     hiddenimports=[
         "PySide6.QtCore",

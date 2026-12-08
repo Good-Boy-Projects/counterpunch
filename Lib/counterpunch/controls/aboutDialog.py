@@ -1,6 +1,7 @@
 import os
 import platform
 import subprocess
+import sys
 
 from PySide6 import __version__ as PYSIDE_VERSION_STR
 from PySide6.QtCore import QEvent, QSize, Qt
@@ -21,26 +22,51 @@ from PySide6.QtWidgets import (
 from counterpunch import __file__ as modulePath
 from counterpunch import __version__
 
+PATH = os.path.abspath(os.path.join(modulePath, "../../.."))
+
+# git history (used for the version string and the Authors tab) only
+# exists in a dev checkout — there is no .git directory inside the
+# frozen app, so this is best-effort and separate from reading the
+# bundled COPYRIGHT/THANKS files below.
 try:
-    PATH = os.path.abspath(os.path.join(modulePath, "../../.."))
     gitShortHash = subprocess.check_output(
         ["git", "rev-parse", "--short", "HEAD"], cwd=PATH, stderr=subprocess.DEVNULL
     ).decode()
     gitShortLog = subprocess.check_output(
         ["git", "shortlog", "-sn"], cwd=PATH, stderr=subprocess.DEVNULL
     ).decode()
-    with open(os.path.join(PATH, "COPYRIGHT"), encoding="utf-8") as fd:
+except Exception:
+    gitShortHash = gitShortLog = ""
+
+
+def _bundledFilePath(name):
+    # In a frozen app, COPYRIGHT/THANKS are bundled as data files next to
+    # the executable (see packaging/counterpunch.spec) and extracted under
+    # sys._MEIPASS at runtime, not at PATH (which points inside the app's
+    # embedded Python archive and doesn't contain them). In a dev checkout
+    # they're just at the repo root, which PATH already is.
+    if getattr(sys, "frozen", False):
+        return os.path.join(sys._MEIPASS, name)
+    return os.path.join(PATH, name)
+
+
+try:
+    with open(_bundledFilePath("COPYRIGHT"), encoding="utf-8") as fd:
         licenseText = fd.read()
     licenseText = "<p>{}</p>".format(
         licenseText.replace("\n\n", "</p><p>").replace("\n", " ")
     )
-    with open(os.path.join(PATH, "THANKS"), encoding="utf-8") as fd:
+except Exception:
+    licenseText = ""
+
+try:
+    with open(_bundledFilePath("THANKS"), encoding="utf-8") as fd:
         thanksText = fd.read()
     thanksText = "<p>{}</p>".format(
         thanksText.replace("\n\n", "</p><p>").replace("\n–", "<br>–").replace("\n", " ")
     )
 except Exception:
-    gitShortHash = gitShortLog = licenseText = thanksText = ""
+    thanksText = ""
 
 
 class AboutDialog(QDialog):
