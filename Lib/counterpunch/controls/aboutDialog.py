@@ -24,30 +24,58 @@ from counterpunch import __version__
 
 PATH = os.path.abspath(os.path.join(modulePath, "../../.."))
 
-# git history (used for the version string and the Authors tab) only
-# exists in a dev checkout — there is no .git directory inside the
-# frozen app, so this is best-effort and separate from reading the
-# bundled COPYRIGHT/THANKS files below.
+# git history (used for the version string) only exists in a dev checkout
+# — there is no .git directory inside the frozen app, so this is
+# best-effort and separate from reading the bundled COPYRIGHT/THANKS/
+# AUTHORS files below.
 try:
     gitShortHash = subprocess.check_output(
         ["git", "rev-parse", "--short", "HEAD"], cwd=PATH, stderr=subprocess.DEVNULL
     ).decode()
-    gitShortLog = subprocess.check_output(
-        ["git", "shortlog", "-sn"], cwd=PATH, stderr=subprocess.DEVNULL
-    ).decode()
 except Exception:
-    gitShortHash = gitShortLog = ""
+    gitShortHash = ""
 
 
 def _bundledFilePath(name):
-    # In a frozen app, COPYRIGHT/THANKS are bundled as data files next to
-    # the executable (see packaging/counterpunch.spec) and extracted under
-    # sys._MEIPASS at runtime, not at PATH (which points inside the app's
-    # embedded Python archive and doesn't contain them). In a dev checkout
-    # they're just at the repo root, which PATH already is.
+    # In a frozen app, COPYRIGHT/THANKS/AUTHORS are bundled as data files
+    # next to the executable (see packaging/counterpunch.spec) and
+    # extracted under sys._MEIPASS at runtime, not at PATH (which points
+    # inside the app's embedded Python archive and doesn't contain them).
+    # In a dev checkout they're just at the repo root, which PATH already
+    # is (AUTHORS isn't actually present there — see _authorsLines below).
     if getattr(sys, "frozen", False):
         return os.path.join(sys._MEIPASS, name)
     return os.path.join(PATH, name)
+
+
+def _authorsLines():
+    # There is no .git in the frozen app to ask, so build-app.sh generates
+    # an AUTHORS file (git shortlog -sn, names only) at build time and
+    # bundles it — read that when frozen. In a dev checkout, ask git
+    # directly so this always reflects the current history rather than a
+    # possibly-stale generated file.
+    if getattr(sys, "frozen", False):
+        try:
+            with open(_bundledFilePath("AUTHORS"), encoding="utf-8") as fd:
+                return fd.read().splitlines()
+        except Exception:
+            return []
+    try:
+        # HEAD must be given explicitly: with no revision argument, git
+        # shortlog reads commits from stdin instead of defaulting to HEAD
+        # whenever stdin isn't a terminal (as in a subprocess call here),
+        # and comes back empty.
+        return (
+            subprocess.check_output(
+                ["git", "shortlog", "-sn", "HEAD"],
+                cwd=PATH,
+                stderr=subprocess.DEVNULL,
+            )
+            .decode()
+            .splitlines()
+        )
+    except Exception:
+        return []
 
 
 try:
@@ -189,7 +217,7 @@ class AboutDialog(QDialog):
         layout.addWidget(frame)
 
     def authors(self):
-        for line in gitShortLog.splitlines():
+        for line in _authorsLines():
             elem = line.split("\t")[1]
             if not elem or elem.startswith("=?") or elem.endswith("bot"):
                 continue

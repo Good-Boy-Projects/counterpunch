@@ -84,6 +84,14 @@ sys.exit(0 if ok else 1)
   fi
 fi
 
+# The frozen app has no .git to read authors from (see aboutDialog.py's
+# Authors tab), so generate a plain names-only file here and bundle it
+# (see counterpunch.spec) instead. HEAD must be given explicitly: with no
+# revision argument, git shortlog reads commits from stdin instead of
+# defaulting to HEAD whenever stdin isn't a terminal (as here), and comes
+# back empty.
+git shortlog -sn HEAD > AUTHORS
+
 # Clean previous build artifacts so stale files don't leak into the new one
 rm -rf build dist
 
