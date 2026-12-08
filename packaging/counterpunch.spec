@@ -15,7 +15,7 @@ block_cipher = None
 # build every path from there, explicitly, rather than any bare relative
 # string (which silently resolves against packaging/ and double-nests).
 REPO_ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
-ICON_PATH = os.path.join(REPO_ROOT, "packaging", "TruFont.icns")
+ICON_PATH = os.path.join(REPO_ROOT, "packaging", "Counterpunch.icns")
 
 a = Analysis(
     [os.path.join(REPO_ROOT, "Lib", "counterpunch", "__main__.py")],
@@ -72,14 +72,17 @@ app = BUNDLE(
     coll,
     name="Counterpunch.app",
     icon=ICON_PATH if os.path.exists(ICON_PATH) else None,
-    bundle_identifier="io.github.yourusername.counterpunch",  # reverse-DNS, adjust
+    bundle_identifier="net.goodboyprojects.counterpunch",
     info_plist={
         "CFBundleName": "Counterpunch",
         "CFBundleDisplayName": "Counterpunch",
-        "CFBundleIdentifier": "io.github.yourusername.counterpunch",
-        "CFBundleVersion": os.environ.get("TRUFONT_BUILD_VERSION", "0.1.0"),
-        "CFBundleShortVersionString": os.environ.get("TRUFONT_BUILD_VERSION", "0.1.0"),
+        "CFBundleIdentifier": "net.goodboyprojects.counterpunch",
+        "CFBundleVersion": os.environ.get("COUNTERPUNCH_BUILD_VERSION", "0.1.0"),
+        "CFBundleShortVersionString": os.environ.get(
+            "COUNTERPUNCH_BUILD_VERSION", "0.1.0"
+        ),
         "NSHighResolutionCapable": True,
         "NSHumanReadableCopyright": "Copyright © 2026 Good Boy Projects. Based on TruFont, Copyright © The TruFont Project Developers.",
+        "LSMinimumSystemVersion": "14.0",
     },
 )
