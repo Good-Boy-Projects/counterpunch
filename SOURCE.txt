@@ -1,0 +1,8 @@
+Counterpunch is free and open source software.
+
+Source code, issue tracker and releases:
+https://github.com/Good-Boy-Projects/counterpunch
+
+Counterpunch is a fork of TruFont (https://github.com/trufont/trufont).
+See COPYRIGHT and THIRD_PARTY_LICENSES.txt in this folder for license
+details.

@@ -24,6 +24,9 @@ a = Analysis(
     datas=[
         (os.path.join(REPO_ROOT, "Lib", "counterpunch", "resources"), "counterpunch/resources"),
         (os.path.join(REPO_ROOT, "THIRD_PARTY_LICENSES.txt"), "."),
+        (os.path.join(REPO_ROOT, "LICENSE.GPLv3"), "."),
+        (os.path.join(REPO_ROOT, "LICENSE.LGPLv3"), "."),
+        (os.path.join(REPO_ROOT, "SOURCE.txt"), "."),
     ],
     hiddenimports=[
         "PySide6.QtCore",
