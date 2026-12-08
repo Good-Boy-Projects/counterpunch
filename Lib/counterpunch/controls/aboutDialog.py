@@ -85,8 +85,8 @@ class AboutDialog(QDialog):
         # binding's Qt-umbrella QT_VERSION_STR / PYQT_VERSION_STR constants,
         # which have no PySide6 equivalent under that name.
         text = self.tr(
-            "<p>{n} is a free and open source font editor and scripting "
-            "environment made by the developers of the {n} community.</p>"
+            "<p>{n} is a free and open source font editor, made by "
+            "Good Boy Projects. It is a fork of TruFont.</p>"
             "<p>{n} is built upon the "
             "<a href='http://ts-defcon.readthedocs.org/en/ufo3/' "
             "style='color: #356FDE'>defcon</a> UFO library and exposes a "
