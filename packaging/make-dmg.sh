@@ -19,12 +19,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-DEV_FLAG=()
 if [ "${1:-}" = "--dev" ]; then
-  DEV_FLAG=(--dev)
+  ./packaging/build-app.sh --dev
+else
+  ./packaging/build-app.sh
 fi
-
-./packaging/build-app.sh "${DEV_FLAG[@]}"
 
 # Read back the version build-app.sh actually embedded, rather than
 # recomputing it here — that way this script can never disagree with the
