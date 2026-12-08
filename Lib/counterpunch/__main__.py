@@ -28,8 +28,6 @@ def main():
     if hasattr(Qt, "AA_EnableHighDpiScaling"):
         QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
 
-    platformSpecific.setAppName()
-
     # initialize the app
     app = Application(sys.argv)
 
