@@ -1,5 +1,3 @@
-from collections.abc import Iterable
-
 from defcon import Color
 from PySide6.QtCore import QByteArray, QSettings
 from PySide6.QtGui import QColor
@@ -244,8 +242,16 @@ def value(key, fallback=None, type=None):
     settings = QSettings()
     if fallback is None and key in _fallbackValues:
         fallback = _fallbackValues[key]
-        if isinstance(fallback, Iterable):
-            type = _type(fallback[0])
+        # A list/tuple fallback means the stored value is itself a list
+        # (e.g. splitter sizes, combo box items) — ask QSettings for a
+        # list, not the type of its first element: PySide6's
+        # QSettings.value(key, fallback, type=X) returns '' (str), 0
+        # (int), etc. instead of the stored value whenever X is a scalar
+        # type but the actual stored QVariant is a list. A plain string
+        # fallback is also Iterable but is the scalar type itself, so it
+        # must stay on the _type(fallback) path below.
+        if isinstance(fallback, (list, tuple)):
+            type = list
         else:
             type = _type(fallback)
     # PySide6's QSettings.value() only accepts a narrow set of types
@@ -414,7 +420,7 @@ def setScriptingWindowHSplitterSizes(sizes):
 
 
 def scriptingWindowVSplitterSizes():
-    return value("scriptingWindow/vSplitterSizes", type=int)
+    return value("scriptingWindow/vSplitterSizes")
 
 
 def setScriptingWindowVSplitterSizes(sizes):
@@ -495,7 +501,12 @@ def setExportFileDialogState(state):
 
 
 def exportFileFormats():
-    return value("export/fileFormats", type=str)
+    # export/fileFormats stores a list (e.g. ["OTF", "TTF"]); it isn't in
+    # _fallbackValues, so type must be given explicitly here rather than
+    # inferred. type=str (the old code) hits the PySide6 QSettings bug
+    # where reading a list with a scalar type returns '' instead of the
+    # stored value.
+    return value("export/fileFormats", [], type=list)
 
 
 def setExportFileFormats(formats):
@@ -503,7 +514,8 @@ def setExportFileFormats(formats):
 
 
 def exportCompressionFormats():
-    return value("export/compressionFormats", type=str)
+    # see exportFileFormats() above: same PySide6 list/scalar-type bug.
+    return value("export/compressionFormats", [], type=list)
 
 
 def setExportCompressionFormats(formats):
