@@ -6,6 +6,8 @@
 
 import os
 
+import cffsubr
+
 block_cipher = None
 
 # PyInstaller resolves relative paths in a .spec file relative to the
@@ -18,10 +20,24 @@ REPO_ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 ICON_PATH = os.path.join(REPO_ROOT, "packaging", "Counterpunch.icns")
 AUTHORS_PATH = os.path.join(REPO_ROOT, "AUTHORS")
 
+# cffsubr (used by ufo2ft to subroutinize CFF/CFF2 tables on every OTF
+# export, but never touched by TTF export) ships a real Mach-O binary,
+# "tx", that it shells out to — PyInstaller's import analysis only
+# follows Python imports, so this non-Python data file is otherwise left
+# out of the bundle, and OTF export then fails in the frozen app with
+# FileNotFoundError for "cffsubr/tx" (confirmed by reproducing it in a
+# disposable build) while TTF export keeps working. Bundling it
+# alongside the (zipped) cffsubr package is enough: PyInstaller's
+# resource reader for frozen packages resolves importlib.resources
+# lookups against sys._MEIPASS, so cffsubr's own
+# importlib.resources.files("cffsubr").joinpath("tx") call finds it
+# there (confirmed the same way).
+CFFSUBR_TX_PATH = os.path.join(os.path.dirname(cffsubr.__file__), "tx")
+
 a = Analysis(
     [os.path.join(REPO_ROOT, "Lib", "counterpunch", "__main__.py")],
     pathex=[os.path.join(REPO_ROOT, "Lib")],
-    binaries=[],
+    binaries=[(CFFSUBR_TX_PATH, "cffsubr")] if os.path.exists(CFFSUBR_TX_PATH) else [],
     datas=[
         (os.path.join(REPO_ROOT, "Lib", "counterpunch", "resources"), "counterpunch/resources"),
         (os.path.join(REPO_ROOT, "THIRD_PARTY_LICENSES.txt"), "."),
