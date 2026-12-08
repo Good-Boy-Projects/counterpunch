@@ -1,5 +1,6 @@
 import os
 import platform
+import re
 import subprocess
 import sys
 
@@ -48,12 +49,16 @@ def _bundledFilePath(name):
     return os.path.join(PATH, name)
 
 
+_BOT_AUTHOR_RE = re.compile(r"\[bot\]$|^pyup-bot$|^pyup\.io bot$")
+
+
 def _authorsLines():
     # There is no .git in the frozen app to ask, so build-app.sh generates
-    # an AUTHORS file (git shortlog -sn, names only) at build time and
-    # bundles it — read that when frozen. In a dev checkout, ask git
-    # directly so this always reflects the current history rather than a
-    # possibly-stale generated file.
+    # an AUTHORS file (git shortlog -sn, bot accounts filtered out, names
+    # only — see build-app.sh) at build time and bundles it — read that
+    # when frozen. In a dev checkout, ask git directly and apply the same
+    # filtering, so this always reflects the current history rather than
+    # a possibly-stale generated file.
     if getattr(sys, "frozen", False):
         try:
             with open(_bundledFilePath("AUTHORS"), encoding="utf-8") as fd:
@@ -65,17 +70,15 @@ def _authorsLines():
         # shortlog reads commits from stdin instead of defaulting to HEAD
         # whenever stdin isn't a terminal (as in a subprocess call here),
         # and comes back empty.
-        return (
-            subprocess.check_output(
-                ["git", "shortlog", "-sn", "HEAD"],
-                cwd=PATH,
-                stderr=subprocess.DEVNULL,
-            )
-            .decode()
-            .splitlines()
-        )
+        output = subprocess.check_output(
+            ["git", "shortlog", "-sn", "HEAD"],
+            cwd=PATH,
+            stderr=subprocess.DEVNULL,
+        ).decode()
     except Exception:
         return []
+    names = (line.split("\t", 1)[-1] for line in output.splitlines())
+    return [name for name in names if not _BOT_AUTHOR_RE.search(name)]
 
 
 try:
@@ -217,11 +220,7 @@ class AboutDialog(QDialog):
         layout.addWidget(frame)
 
     def authors(self):
-        for line in _authorsLines():
-            elem = line.split("\t")[1]
-            if not elem or elem.startswith("=?") or elem.endswith("bot"):
-                continue
-            yield elem
+        return _authorsLines()
 
     # ----------
     # Qt methods

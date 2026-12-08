@@ -89,8 +89,14 @@ fi
 # (see counterpunch.spec) instead. HEAD must be given explicitly: with no
 # revision argument, git shortlog reads commits from stdin instead of
 # defaulting to HEAD whenever stdin isn't a terminal (as here), and comes
-# back empty.
-git shortlog -sn HEAD > AUTHORS
+# back empty. Sort by commit count (-n) so the generated order is stable
+# and meaningful, drop bot accounts, then strip the count column so the
+# file is names only (.mailmap, read by shortlog automatically, merges
+# this project's few duplicate author identities first).
+git shortlog -sn HEAD \
+  | grep -v -E '\[bot\]|pyup-bot|pyup\.io bot' \
+  | sed -E 's/^[[:space:]]*[0-9]+\t//' \
+  > AUTHORS
 
 # Clean previous build artifacts so stale files don't leak into the new one
 rm -rf build dist
