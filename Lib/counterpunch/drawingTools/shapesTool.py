@@ -32,6 +32,10 @@ class ShapesTool(BaseTool):
 
     def mouseMoveEvent(self, event):
         super().mouseMoveEvent(event)
+        if not event.buttons() & Qt.MouseButton.LeftButton or self._startPoint is None:
+            # mouse tracking is on, so this fires on plain hover too (no
+            # button held, _startPoint not set yet) — nothing to do then
+            return
         widget = self.parent()
         self._endPoint = event.localPos()
 
