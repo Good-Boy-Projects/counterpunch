@@ -1,6 +1,8 @@
 import os
 import platform
+import re
 import subprocess
+import sys
 
 from PySide6 import __version__ as PYSIDE_VERSION_STR
 from PySide6.QtCore import QEvent, QSize, Qt
@@ -21,26 +23,81 @@ from PySide6.QtWidgets import (
 from counterpunch import __file__ as modulePath
 from counterpunch import __version__
 
+PATH = os.path.abspath(os.path.join(modulePath, "../../.."))
+
+# git history (used for the version string) only exists in a dev checkout
+# — there is no .git directory inside the frozen app, so this is
+# best-effort and separate from reading the bundled COPYRIGHT/THANKS/
+# AUTHORS files below.
 try:
-    PATH = os.path.abspath(os.path.join(modulePath, "../../.."))
     gitShortHash = subprocess.check_output(
         ["git", "rev-parse", "--short", "HEAD"], cwd=PATH, stderr=subprocess.DEVNULL
     ).decode()
-    gitShortLog = subprocess.check_output(
-        ["git", "shortlog", "-sn"], cwd=PATH, stderr=subprocess.DEVNULL
-    ).decode()
-    with open(os.path.join(PATH, "COPYRIGHT"), encoding="utf-8") as fd:
+except Exception:
+    gitShortHash = ""
+
+
+def _bundledFilePath(name):
+    # In a frozen app, COPYRIGHT/THANKS/AUTHORS are bundled as data files
+    # next to the executable (see packaging/counterpunch.spec) and
+    # extracted under sys._MEIPASS at runtime, not at PATH (which points
+    # inside the app's embedded Python archive and doesn't contain them).
+    # In a dev checkout they're just at the repo root, which PATH already
+    # is (AUTHORS isn't actually present there — see _authorsLines below).
+    if getattr(sys, "frozen", False):
+        return os.path.join(sys._MEIPASS, name)
+    return os.path.join(PATH, name)
+
+
+_BOT_AUTHOR_RE = re.compile(r"\[bot\]$|^pyup-bot$|^pyup\.io bot$")
+
+
+def _authorsLines():
+    # There is no .git in the frozen app to ask, so build-app.sh generates
+    # an AUTHORS file (git shortlog -sn, bot accounts filtered out, names
+    # only — see build-app.sh) at build time and bundles it — read that
+    # when frozen. In a dev checkout, ask git directly and apply the same
+    # filtering, so this always reflects the current history rather than
+    # a possibly-stale generated file.
+    if getattr(sys, "frozen", False):
+        try:
+            with open(_bundledFilePath("AUTHORS"), encoding="utf-8") as fd:
+                return fd.read().splitlines()
+        except Exception:
+            return []
+    try:
+        # HEAD must be given explicitly: with no revision argument, git
+        # shortlog reads commits from stdin instead of defaulting to HEAD
+        # whenever stdin isn't a terminal (as in a subprocess call here),
+        # and comes back empty.
+        output = subprocess.check_output(
+            ["git", "shortlog", "-sn", "HEAD"],
+            cwd=PATH,
+            stderr=subprocess.DEVNULL,
+        ).decode()
+    except Exception:
+        return []
+    names = (line.split("\t", 1)[-1] for line in output.splitlines())
+    return [name for name in names if not _BOT_AUTHOR_RE.search(name)]
+
+
+try:
+    with open(_bundledFilePath("COPYRIGHT"), encoding="utf-8") as fd:
         licenseText = fd.read()
     licenseText = "<p>{}</p>".format(
         licenseText.replace("\n\n", "</p><p>").replace("\n", " ")
     )
-    with open(os.path.join(PATH, "THANKS"), encoding="utf-8") as fd:
+except Exception:
+    licenseText = ""
+
+try:
+    with open(_bundledFilePath("THANKS"), encoding="utf-8") as fd:
         thanksText = fd.read()
     thanksText = "<p>{}</p>".format(
         thanksText.replace("\n\n", "</p><p>").replace("\n–", "<br>–").replace("\n", " ")
     )
 except Exception:
-    gitShortHash = gitShortLog = licenseText = thanksText = ""
+    thanksText = ""
 
 
 class AboutDialog(QDialog):
@@ -76,7 +133,6 @@ class AboutDialog(QDialog):
             self.tr(
                 "<p style='color: #353535; font-size: 24pt; font-weight: 250'>"
                 "Counterpunch Font Editor</p>"
-                "<p style='font-size: 13pt; font-weight: 400'> Pristine Wax</p>"
             ).format(__version__)
         )
         textLabel = QLabel(self)
@@ -85,8 +141,8 @@ class AboutDialog(QDialog):
         # binding's Qt-umbrella QT_VERSION_STR / PYQT_VERSION_STR constants,
         # which have no PySide6 equivalent under that name.
         text = self.tr(
-            "<p>{n} is a free and open source font editor and scripting "
-            "environment made by the developers of the {n} community.</p>"
+            "<p>{n} is a free and open source font editor, made by "
+            "Good Boy Projects. It is a fork of TruFont.</p>"
             "<p>{n} is built upon the "
             "<a href='http://ts-defcon.readthedocs.org/en/ufo3/' "
             "style='color: #356FDE'>defcon</a> UFO library and exposes a "
@@ -164,11 +220,7 @@ class AboutDialog(QDialog):
         layout.addWidget(frame)
 
     def authors(self):
-        for line in gitShortLog.splitlines():
-            elem = line.split("\t")[1]
-            if not elem or elem.startswith("=?") or elem.endswith("bot"):
-                continue
-            yield elem
+        return _authorsLines()
 
     # ----------
     # Qt methods

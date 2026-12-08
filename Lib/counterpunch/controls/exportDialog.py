@@ -153,7 +153,13 @@ class ExportDialog(QDialog):
         ]
         for getValue, setter in attrs:
             value = getValue()
-            if value != "":
+            # "" means unset for the string-valued settings here; now that
+            # settings.exportFileFormats()/exportCompressionFormats() read
+            # their list-valued settings correctly (see settings.py), an
+            # unset list comes back as [] rather than "" and must be
+            # skipped the same way, or the format/compression button sets
+            # would be force-cleared on every first run.
+            if value != "" and value != []:
                 setter(value)
         self.exportDirLabel.setText(self.exportDirectory)
         self.updateNumbers()

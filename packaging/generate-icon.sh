@@ -11,8 +11,8 @@
 set -euo pipefail
 
 SOURCE="$1"
-ICONSET_DIR="TruFont.iconset"
-OUTPUT="TruFont.icns"
+ICONSET_DIR="Counterpunch.iconset"
+OUTPUT="Counterpunch.icns"
 
 if [ ! -f "$SOURCE" ]; then
   echo "Source file not found: $SOURCE"

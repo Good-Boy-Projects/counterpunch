@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "counterpunch"
 description = "Counterpunch, a UFO-native font editor for macOS and Linux."
-readme = "README.rst"
+readme = "README.md"
 license = { text = "GNU LGPL v3/GNU GPL v3" }
-authors = [{ name = "Adrien Tétar", email = "adri-from-59@hotmail.fr" }]
+authors = [{ name = "Good Boy Projects" }]
 urls = { Homepage = "https://github.com/Good-Boy-Projects/counterpunch" }
 requires-python = ">=3.11"          # was >=3.6 — bumping to match our target floor
 dynamic = ["version"]
@@ -39,7 +39,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-macos = ["pyobjc-framework-cocoa>=10.0"]  # was >=6.2, sys_platform=='darwin' guard moved below
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
