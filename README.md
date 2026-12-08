@@ -65,17 +65,22 @@ the first launch — see "Installing an unsigned app" below.
 
 Counterpunch is open source and free to use, and the project does not pay
 for Apple's Developer ID program. Because of that, the app is not signed
-with an Apple Developer ID and is not notarized. macOS will show a warning
-the first time you open it — this is expected, and does not mean anything
-is wrong with the download.
+with an Apple Developer ID and is not notarized, which is why macOS blocks
+the first launch — this is expected, and does not mean anything is wrong
+with the download.
+
+Tested on macOS 15.7.3 (Apple Silicon). macOS 14 (Sonoma) is the minimum
+supported version but has not been tested yet; Intel Macs are not
+supported by the release build (see "System requirements" above).
 
 Download the DMG from the [releases page](https://github.com/Good-Boy-Projects/counterpunch/releases),
 then:
 
 1.  Drag `Counterpunch.app` to `/Applications`.
 2.  Try to open it. macOS will refuse the first launch and show a warning.
-3.  Approve it manually. *(The exact steps depend on your macOS version —
-    to be confirmed and documented here once tested.)*
+3.  Go to System Settings → Privacy & Security, and under "Security" click
+    "Open Anyway" next to the mention of Counterpunch. Confirm in the
+    dialog that follows.
 
 Alternatively, from Terminal, after copying the app to `/Applications`:
 
