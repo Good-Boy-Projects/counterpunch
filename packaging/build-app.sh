@@ -19,11 +19,27 @@ export COUNTERPUNCH_BUILD_VERSION="$VERSION"
 # and is not regenerated just by making a new commit or tag — it is only
 # rewritten when the package is (re)installed. Force that here so the app
 # we are about to build reports the version we are actually building, not
-# whatever was left over from the last editable install.
-pip install -e . --no-deps -q
+# whatever was left over from the last editable install. This venv has no
+# pip (it was created by `uv venv`), so use `uv pip` instead.
+uv pip install -e . --no-deps -q
 
 BUILT_VERSION="$(python -c "import counterpunch; print(counterpunch.__version__)")"
-if [ "$BUILT_VERSION" != "$VERSION" ]; then
+
+# git describe (dashes, "-N-gHASH", "-dirty") and setuptools_scm's
+# PEP 440 output (dots, "+gHASH", ".dirty") format the same commit
+# differently, and setuptools_scm drops the "v" prefix — so compare them
+# as parsed versions, not as strings. On anything but an exact vX.Y.Z tag,
+# VERSION is not a valid PEP 440 version at all, and this correctly fails:
+# that case is handled explicitly in the dirty/exact-tag check below.
+if ! python -c "
+import sys
+from packaging.version import Version, InvalidVersion
+try:
+    ok = Version(sys.argv[1]) == Version(sys.argv[2])
+except InvalidVersion:
+    ok = False
+sys.exit(0 if ok else 1)
+" "$VERSION" "$BUILT_VERSION"; then
   echo "error: counterpunch.__version__ ($BUILT_VERSION) does not match" >&2
   echo "       the version being built ($VERSION)." >&2
   echo "       Regenerating _version.py did not produce the expected" >&2
