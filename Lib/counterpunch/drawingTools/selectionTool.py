@@ -72,6 +72,8 @@ class SelectionTool(BaseTool):
     shortcut = "V"
     # lets the canvas draw and drag the sidebearing handles
     showSidebearingHandles = True
+    # screen pixels the pointer must travel before a press starts a drag
+    DRAG_THRESHOLD = 4
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -81,6 +83,12 @@ class SelectionTool(BaseTool):
         self._oldSelection = set()
         self._rubberBandRect = None
         self._shouldMove = False
+        # drag handling: a press only becomes a drag once the pointer has
+        # travelled DRAG_THRESHOLD screen pixels, and movement is measured
+        # from where the mouse actually went down (not the snapped origin)
+        self._pressPos = None
+        self._grabOffset = QPointF(0, 0)
+        self._dragStarted = False
 
     # helpers
 
@@ -397,7 +405,11 @@ class SelectionTool(BaseTool):
         widget = self.parent()
         addToSelection = event.modifiers() & Qt.KeyboardModifier.ControlModifier
         self._glyph.beginUndoGroup()
-        self._origin = self._prevPos = pos = self.magnetPos(event.localPos())
+        rawPos = event.localPos()
+        self._origin = self._prevPos = pos = self.magnetPos(rawPos)
+        self._pressPos = rawPos
+        self._grabOffset = QPointF(pos.x() - rawPos.x(), pos.y() - rawPos.y())
+        self._dragStarted = False
         self._mouseItem = widget.itemAt(self._origin)
         if self._mouseItem is not None:
             item = self._mouseItem
@@ -444,7 +456,21 @@ class SelectionTool(BaseTool):
         glyph = self._glyph
         widget = self.parent()
         if self._shouldMove or self._mouseItem is not None:
-            canvasPos = event.pos()
+            rawPos = event.localPos()
+            if not self._dragStarted:
+                # ignore the small wobble of a plain click
+                limit = self.DRAG_THRESHOLD * widget.inverseScale()
+                ddx = rawPos.x() - self._pressPos.x()
+                ddy = rawPos.y() - self._pressPos.y()
+                if ddx * ddx + ddy * ddy < limit * limit:
+                    return
+                self._dragStarted = True
+            # keep the offset between where the mouse went down and the
+            # point's own position, so the point does not jump to the cursor
+            canvasPos = QPointF(
+                round(rawPos.x() + self._grabOffset.x()),
+                round(rawPos.y() + self._grabOffset.y()),
+            )
             modifiers = event.modifiers()
             if modifiers & Qt.KeyboardModifier.ShiftModifier:
                 # we clamp to the mouseDownPos, unless we have a
@@ -507,6 +533,9 @@ class SelectionTool(BaseTool):
             self._oldSelection = set()
             self._rubberBandRect = None
             self._shouldMove = False
+            self._pressPos = None
+            self._grabOffset = QPointF(0, 0)
+            self._dragStarted = False
             self.parent().update()
         else:
             super().mouseReleaseEvent(event)
